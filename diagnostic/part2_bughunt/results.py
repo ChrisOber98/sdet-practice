@@ -12,6 +12,7 @@ Spec
 - failures() returns every result that failed OR errored, in the order added.
 - Every TestRun is independent of every other TestRun.
 """
+
 from dataclasses import dataclass
 
 VALID_STATUSES = ("passed", "failed", "skipped", "error")
@@ -25,9 +26,12 @@ class TestResult:
 
 
 class TestRun:
-    def __init__(self, name, results=[]):
+    def __init__(self, name, results=None):
         self.name = name
-        self.results = results
+        if results is None:
+            self.results = []
+        else:
+            self.results = results
 
     def add(self, result):
         if result.status not in VALID_STATUSES:
@@ -36,17 +40,23 @@ class TestRun:
 
     def summary(self):
         counts = {}
+
+        for status in VALID_STATUSES:
+            counts[status] = 0
+
         for r in self.results:
             counts[r.status] = counts.get(r.status, 0) + 1
         return counts
 
     def pass_rate(self):
         executed = [r for r in self.results if r.status != "skipped"]
+        if len(executed) == 0:
+            return 0.0
         passed = [r for r in executed if r.status == "passed"]
-        return round(len(passed) / len(self.results) * 100, 2)
+        return round(len(passed) / len(executed) * 100, 2)
 
     def slowest(self, n):
-        return sorted(self.results, key=lambda r: r.duration)[:n]
+        return sorted(self.results, key=lambda r: r.duration, reverse=True)[:n]
 
     def failures(self):
-        return [r for r in self.results if r.status == "failed"]
+        return [r for r in self.results if r.status == "failed" or r.status == "error"]
